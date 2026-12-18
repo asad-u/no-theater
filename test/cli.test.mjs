@@ -96,13 +96,17 @@ describe("CLI end-to-end on real git repo", () => {
     }
   });
 
-  it("initializes Claude, Cursor, Git pre-commit, CI, and config via `init --all`", () => {
+  it("initializes Claude, Antigravity, Cursor, Git pre-commit, CI, and config via `init --all`", () => {
     const repo = initTempGitRepo();
     try {
       const res = runCli(["init", "--all"], repo);
       assert.equal(res.status, 0);
       assert.ok(fs.existsSync(path.join(repo, ".no-theater.json")));
       assert.ok(fs.existsSync(path.join(repo, ".claude", "settings.json")));
+      assert.ok(fs.existsSync(path.join(repo, ".agents", "plugins", "no-theater", "plugin.json")));
+      assert.ok(fs.existsSync(path.join(repo, ".agents", "plugins", "no-theater", "hooks.json")));
+      assert.ok(fs.existsSync(path.join(repo, ".agents", "plugins", "no-theater", "rules", "AGENTS.md")));
+      assert.ok(fs.existsSync(path.join(repo, ".agents", "plugins", "no-theater", "skills", "no-theater", "SKILL.md")));
       assert.ok(fs.existsSync(path.join(repo, ".cursor", "rules", "no-theater.mdc")));
       assert.ok(fs.existsSync(path.join(repo, ".git", "hooks", "pre-commit")));
       assert.ok(fs.existsSync(path.join(repo, ".github", "workflows", "no-theater.yml")));
@@ -111,6 +115,11 @@ describe("CLI end-to-end on real git repo", () => {
         fs.readFileSync(path.join(repo, ".claude", "settings.json"), "utf8")
       );
       assert.equal(claudeSettings.hooks.PreToolUse.length, 1);
+
+      const agyHooks = JSON.parse(
+        fs.readFileSync(path.join(repo, ".agents", "plugins", "no-theater", "hooks.json"), "utf8")
+      );
+      assert.equal(agyHooks["no-theater"].PreToolUse.length, 1);
     } finally {
       fs.rmSync(repo, { recursive: true, force: true });
     }

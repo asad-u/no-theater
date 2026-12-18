@@ -35,10 +35,11 @@ ${c.bold}Commands:${c.reset}
     --json            Output JSON report
     --strict          Exit non-zero on any finding (including warnings)
 
-  ${c.bold}hook${c.reset}              Run as a Claude Code / Agent PreToolUse hook (reads JSON on stdin)
+  ${c.bold}hook${c.reset}              Run as a Claude Code / Antigravity PreToolUse hook (reads JSON on stdin)
 
   ${c.bold}init${c.reset} [flags]      Install no-theater into the current project
     --claude          Add PreToolUse hook to .claude/settings.json
+    --agy             Install Antigravity plugin (.agents/plugins/no-theater/)
     --cursor          Add .cursor/rules/no-theater.mdc
     --git             Add staged check to .git/hooks/pre-commit
     --ci              Add .github/workflows/no-theater.yml
@@ -125,6 +126,7 @@ async function main() {
     const targets = [];
     if (args.includes("--all")) targets.push("all");
     if (args.includes("--claude")) targets.push("claude");
+    if (args.includes("--agy") || args.includes("--antigravity")) targets.push("agy");
     if (args.includes("--cursor")) targets.push("cursor");
     if (args.includes("--git")) targets.push("git");
     if (args.includes("--ci")) targets.push("ci");

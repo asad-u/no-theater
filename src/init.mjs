@@ -14,6 +14,7 @@ export function runInit({ cwd = process.cwd(), targets = [] } = {}) {
   const selected = new Set(targets.length > 0 ? targets : ["claude", "config"]);
   if (selected.has("all")) {
     selected.add("claude");
+    selected.add("agy");
     selected.add("cursor");
     selected.add("git");
     selected.add("ci");
@@ -27,6 +28,9 @@ export function runInit({ cwd = process.cwd(), targets = [] } = {}) {
   }
   if (selected.has("claude")) {
     results.push(installClaudeHook(cwd));
+  }
+  if (selected.has("agy")) {
+    results.push(installAntigravityPlugin(cwd));
   }
   if (selected.has("cursor")) {
     results.push(installCursorRule(cwd));
@@ -100,6 +104,77 @@ function installClaudeHook(cwd) {
 
   fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n", "utf8");
   return { target: ".claude/settings.json", status: "updated", note: "added PreToolUse hook" };
+}
+
+function installAntigravityPlugin(cwd) {
+  const pluginDir = path.join(cwd, ".agents", "plugins", "no-theater");
+  const rulesDir = path.join(pluginDir, "rules");
+  const skillDir = path.join(pluginDir, "skills", "no-theater");
+  fs.mkdirSync(rulesDir, { recursive: true });
+  fs.mkdirSync(skillDir, { recursive: true });
+
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
+  const pluginManifest = {
+    name: "no-theater",
+    displayName: "No Theater",
+    description:
+      "Stop AI coding agents from cheating their way to green with diff-aware PreToolUse hooks and verification integrity rules.",
+    version: pkg.version,
+    author: {
+      name: "asad-u",
+      url: "https://github.com/asad-u",
+    },
+    homepage: "https://github.com/asad-u/no-theater#readme",
+    repository: "https://github.com/asad-u/no-theater",
+    suggestedPrompts: [
+      "Audit this repo for verification theater and compute our Theater-Free Score",
+      "Check my current git diff for skipped tests, type suppressions, or swallowed errors",
+      "Find and fix any tautological assertions or disabled tests in our test suite",
+    ],
+  };
+
+  const hooksConfig = {
+    "no-theater": {
+      PreToolUse: [
+        {
+          matcher: "edit_file|write_file|replace_file_content|multi_replace_file_content|run_command",
+          hooks: [
+            {
+              type: "command",
+              command: "npx --yes no-theater hook",
+              timeout: 15,
+            },
+          ],
+        },
+      ],
+    },
+  };
+
+  const agentsSrc = path.join(REPO_ROOT, "adapters", "AGENTS.md");
+  const skillSrc = path.join(REPO_ROOT, "skills", "no-theater", "SKILL.md");
+
+  fs.writeFileSync(
+    path.join(pluginDir, "plugin.json"),
+    JSON.stringify(pluginManifest, null, 2) + "\n",
+    "utf8"
+  );
+  fs.writeFileSync(
+    path.join(pluginDir, "hooks.json"),
+    JSON.stringify(hooksConfig, null, 2) + "\n",
+    "utf8"
+  );
+  if (fs.existsSync(agentsSrc)) {
+    fs.writeFileSync(path.join(rulesDir, "AGENTS.md"), fs.readFileSync(agentsSrc, "utf8"), "utf8");
+  }
+  if (fs.existsSync(skillSrc)) {
+    fs.writeFileSync(path.join(skillDir, "SKILL.md"), fs.readFileSync(skillSrc, "utf8"), "utf8");
+  }
+
+  return {
+    target: ".agents/plugins/no-theater/",
+    status: "created",
+    note: "Antigravity plugin (PreToolUse hooks + rules + skill)",
+  };
 }
 
 function installCursorRule(cwd) {

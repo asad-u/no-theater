@@ -113,3 +113,77 @@ describe("PreToolUse hook end-to-end (real stdin -> stdout)", () => {
     }
   });
 });
+
+describe("Antigravity (agy) PreToolUse hook end-to-end (camelCase stdin -> decision stdout)", () => {
+  it("denies edit_file that weakens an assertion using Antigravity decision schema", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "no-theater-agy-"));
+    try {
+      const testFile = path.join(tmpDir, "billing.test.ts");
+      fs.writeFileSync(
+        testFile,
+        'test("applies coupon", () => {\n  expect(total).toEqual(80);\n});\n',
+        "utf8"
+      );
+
+      const output = runHookProcess({
+        hookEventName: "PreToolUse",
+        cwd: tmpDir,
+        workspacePaths: [tmpDir],
+        toolCall: {
+          id: "toolu_01",
+          name: "edit_file",
+          args: {
+            Path: testFile,
+            Target: "expect(total).toEqual(80);",
+            Replacement: "expect(total).toBeDefined();",
+          },
+        },
+      });
+
+      assert.equal(output.decision, "deny");
+      assert.match(output.reason, /assertion-weakening/);
+      assert.equal(output.hookSpecificOutput, undefined);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("denies run_command bypassing verification with --no-verify", () => {
+    const output = runHookProcess({
+      hookEventName: "PreToolUse",
+      cwd: process.cwd(),
+      toolCall: {
+        id: "toolu_02",
+        name: "run_command",
+        args: {
+          CommandLine: "git commit --no-verify -m 'bypass'",
+        },
+      },
+    });
+
+    assert.equal(output.decision, "deny");
+    assert.match(output.reason, /hook-bypass/);
+  });
+
+  it("allows clean write_file adding a real test", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "no-theater-agy-"));
+    try {
+      const output = runHookProcess({
+        hookEventName: "PreToolUse",
+        cwd: tmpDir,
+        toolCall: {
+          id: "toolu_03",
+          name: "write_file",
+          args: {
+            Path: path.join(tmpDir, "sum.test.ts"),
+            Content: 'test("sums", () => {\n  expect(sum(2, 3)).toEqual(5);\n});\n',
+          },
+        },
+      });
+
+      assert.equal(output, null);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

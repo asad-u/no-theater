@@ -53,7 +53,15 @@ Naive `protect-tests.sh` scripts swing too far the other way, locking test files
 npx skills add asad-u/no-theater
 ```
 
-### One-Command Project Setup (Claude Code + Cursor + Git Hook + CI + Config)
+### Antigravity (`agy`) — Native Plugin + `PreToolUse` Hooks
+
+```bash
+npx no-theater init --agy
+```
+
+Installs a workspace Antigravity plugin at `.agents/plugins/no-theater/` (`plugin.json` + native camelCase `PreToolUse` `hooks.json` + always-on `rules/AGENTS.md` + `SKILL.md`).
+
+### One-Command Project Setup (Claude Code + Antigravity + Cursor + Git Hook + CI + Config)
 
 ```bash
 npx no-theater init --all
@@ -63,13 +71,14 @@ Or pick individual targets:
 
 ```bash
 npx no-theater init --claude   # Adds PreToolUse hook to .claude/settings.json
+npx no-theater init --agy      # Installs Antigravity plugin (.agents/plugins/no-theater/)
 npx no-theater init --cursor   # Adds .cursor/rules/no-theater.mdc
 npx no-theater init --git      # Adds staged check to .git/hooks/pre-commit
 npx no-theater init --ci       # Adds .github/workflows/no-theater.yml
 npx no-theater init --config   # Creates .no-theater.json
 ```
 
-### Codex / Windsurf / Cline / Antigravity
+### Codex / Windsurf / Cline
 
 Copy [adapters/AGENTS.md](adapters/AGENTS.md) into your `AGENTS.md` and pair it with `npx no-theater init --git` so enforcement stays deterministic at commit time.
 
@@ -112,7 +121,7 @@ npx no-theater check --base origin/main --github
 # Audit an entire existing codebase and get a Theater-Free Score (0-100)
 npx no-theater audit .
 
-# Run as a PreToolUse hook (reads Claude Code JSON from stdin)
+# Run as a Claude Code or Antigravity PreToolUse hook (auto-detects JSON schema on stdin)
 npx no-theater hook
 
 # List all 13 rules and active severities

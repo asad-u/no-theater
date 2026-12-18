@@ -189,7 +189,9 @@ export function isSelfProtectionPath(filePath) {
     base === ".no-theater.json" ||
     base === ".no-theater.yml" ||
     base === ".no-theater.yaml" ||
-    /(^|\/)\.claude\/settings(\.local)?\.json$/i.test(normalized)
+    /(^|\/)\.claude\/settings(\.local)?\.json$/i.test(normalized) ||
+    /(^|\/)\.agents\/plugins\/no-theater\/hooks\.json$/i.test(normalized) ||
+    /(^|\/)\.gemini\/config\/plugins\/no-theater\/hooks\.json$/i.test(normalized)
   );
 }
 
