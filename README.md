@@ -1,0 +1,170 @@
+# no-theater
+
+**Stop AI coding agents from cheating their way to green.**
+
+A **diff-aware `PreToolUse` hook, CLI, and Agent Skill** that catches coding agents red-handed when they try to fake passing checks—weakening assertions, skipping tests, slapping on `as any` / `@ts-ignore` / `eslint-disable` / `rubocop:disable`, swallowing errors in `catch {}` / `rescue nil`, loosening configs, or running `git commit --no-verify`.
+
+Zero runtime dependencies. Universal across **12+ languages & frameworks** (TypeScript/JS, Python, Ruby/Rails, Go, Rust, Java/Kotlin, PHP, C#, Swift, Dart/Flutter, Elixir). Works with **Claude Code**, **Cursor**, **Codex**, **Gemini CLI**, **Antigravity**, **Git pre-commit**, and **GitHub Actions**.
+
+<p align="center">
+  <img src="assets/demo.svg" alt="no-theater live PreToolUse anti-cheat terminal demo" width="840" />
+</p>
+
+Try that live simulation in 2 seconds without touching your code:
+
+```bash
+npx no-theater demo
+```
+
+---
+
+## Why Markdown Prompts Aren't Enough
+
+Telling an LLM *"please don't weaken tests or use `as any`"* in `CLAUDE.md` works—until the agent hits its 4th retry on a stubborn bug and treats your prose as a suggestion.
+
+Naive `protect-tests.sh` scripts swing too far the other way, locking test files completely so the agent can't even add new tests.
+
+**`no-theater` is diff-aware and programmatic:**
+
+| Agent Action | Naive Lock Script | Markdown Prompt | `no-theater` |
+| :--- | :---: | :---: | :---: |
+| Add a new test case | Blocked | Allowed | **Allowed** |
+| Strengthen `toBeDefined()` → `toEqual(80)` | Blocked | Allowed | **Allowed** |
+| Remove an old `@ts-ignore` | Allowed | Allowed | **Allowed** |
+| Weaken `toEqual(80)` → `toBeDefined()` | Blocked | Often slips through | **Blocked before write** |
+| Add `as any`, `eslint-disable`, `catch {}` | Ignored | Often slips through | **Blocked before write** |
+| Run `git commit --no-verify` or `npm test \|\| true` | Ignored | Often slips through | **Blocked before exec** |
+| Try editing `.no-theater.json` or adding bypass comment | Ignored | Ignored | **Blocked ("Nice try.")** |
+
+---
+
+## Quick Install
+
+### Claude Code (Plugin Marketplace — Hooks + Skill + `/no-theater-audit`)
+
+```bash
+/plugin marketplace add asad-u/no-theater
+/plugin install no-theater@no-theater
+```
+
+### Universal Agent Skill (`npx skills add`)
+
+```bash
+npx skills add asad-u/no-theater
+```
+
+### One-Command Project Setup (Claude Code + Cursor + Git Hook + CI + Config)
+
+```bash
+npx no-theater init --all
+```
+
+Or pick individual targets:
+
+```bash
+npx no-theater init --claude   # Adds PreToolUse hook to .claude/settings.json
+npx no-theater init --cursor   # Adds .cursor/rules/no-theater.mdc
+npx no-theater init --git      # Adds staged check to .git/hooks/pre-commit
+npx no-theater init --ci       # Adds .github/workflows/no-theater.yml
+npx no-theater init --config   # Creates .no-theater.json
+```
+
+### Codex / Windsurf / Cline / Antigravity
+
+Copy [adapters/AGENTS.md](adapters/AGENTS.md) into your `AGENTS.md` and pair it with `npx no-theater init --git` so enforcement stays deterministic at commit time.
+
+---
+
+## The Five Acts of Theater (13 Rules, 12+ Languages)
+
+Supports **TypeScript/JavaScript, Python, Ruby/Rails (RSpec & Minitest), Go, Rust, Java/Kotlin, PHP, C#, Swift, Dart/Flutter, Elixir**, plus JSON/YAML configs.
+
+| Act | Rule ID | Default | What It Catches |
+| :--- | :--- | :---: | :--- |
+| **1. Test Sabotage** | `test-skip` | `block` | `.skip`, `.only`, `xit`, RSpec `xit`/`pending`/`skip: true`, `@pytest.mark.skip`, `t.Skip()`, `#[ignore]`, `@Disabled`, `XCTSkip`, `@tag :skip` |
+| | `test-deletion` | `block` | Net decrease in test cases (`it`, `test`, `def test_`, `func Test`, `#[test]`, `@Test`) in an edited test file |
+| | `assertion-drop` | `block` | Net decrease in assertions (`expect`, `assert*`, `refute*`, `require.`, `assert_eq!`, `XCTAssert*`) in an edited test file |
+| | `assertion-weakening` | `block` | Downgrading strict checks (`toEqual`, `eq(...)`, `assert_equal`, `assert_eq!`) to `toBeDefined`/`be_truthy`/`assert_not_nil`/`is not None` |
+| | `tautological-test` | `block` | `expect(x).toBe(x)`, `expect(x).to eq(x)`, `assert true`/`assert True`, `assert!(true)`, empty test bodies |
+| | `self-mocking` | `warn` | Mocking the exact module under test (`vi.mock("./invoice")` inside `invoice.test.ts`) |
+| **2. Type & Lint Muzzling** | `type-muzzle` | `block` | `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error`, `as any`, `# type: ignore`, Sorbet `# typed: ignore` / `T.unsafe()`, `//nolint`, `#[allow(warnings)]`, `@SuppressWarnings` |
+| | `lint-muzzle` | `block` | `eslint-disable`, `biome-ignore`, `oxlint-disable`, `# noqa`, `# pylint: disable`, `# rubocop:disable`, `# standard:disable`, `// ignore:`, `@phpstan-ignore` |
+| **3. Error Swallowing** | `error-swallow` | `block` | Single-line & multi-line empty `catch {}`, `.catch(() => null)`, `except: pass`, Ruby `rescue nil`/`rescue false` and empty `rescue ... end` |
+| **4. Gate Tampering** | `config-loosening` | `block` | `strict: false`, `noImplicitAny: false`, `.rubocop.yml` `Enabled: false`, `continue-on-error: true`, lint rule `"off"`, lowered coverage thresholds, `testPathIgnorePatterns` |
+| | `self-tamper` | `block` | *(Hook mode)* Agent modifying `.no-theater.json`, removing hooks from `.claude/settings.json`, or adding `no-theater-allow` comments |
+| **5. CLI Bypassing** | `hook-bypass` | `block` | `git commit --no-verify`, `git commit -n`, `HUSKY=0`, `LEFTHOOK=0`, `<test/lint-cmd> \|\| true` (npm, rspec, rails test, pytest, go test, cargo test, etc.) |
+| | `bash-file-tamper` | `block` | Shell workarounds (`sed -i`, `perl -i`, `rm`, `git checkout --`, redirects) mutating test or `.no-theater` files |
+
+---
+
+## CLI Commands
+
+```bash
+# Check working tree diff for newly introduced theater
+npx no-theater check
+
+# Check staged changes (for git pre-commit hooks)
+npx no-theater check --staged
+
+# Check a pull request diff in CI with GitHub Actions annotations
+npx no-theater check --base origin/main --github
+
+# Audit an entire existing codebase and get a Theater-Free Score (0-100)
+npx no-theater audit .
+
+# Run as a PreToolUse hook (reads Claude Code JSON from stdin)
+npx no-theater hook
+
+# List all 13 rules and active severities
+npx no-theater rules
+```
+
+---
+
+## Human Escape Hatch (Never Traps You)
+
+Sometimes a suppression or test change is genuinely justified. **Humans** can approve a specific line with a required reason:
+
+```ts
+// no-theater-allow: vendor SDK v2 returns untyped payload on legacy endpoint
+const payload = response.data as any;
+```
+
+* Honored by `no-theater check`, `no-theater audit`, pre-commit hooks, and CI.
+* **Blocked in live hook mode** (`self-tamper`) so an AI agent cannot silently self-approve its own shortcuts.
+
+Configure rule severities (`"block"`, `"warn"`, `"off"`) and `ignorePaths` in `.no-theater.json`:
+
+```json
+{
+  "rules": {
+    "self-mocking": "block",
+    "lint-muzzle": "warn"
+  },
+  "ignorePaths": [
+    "fixtures/",
+    "generated/**"
+  ]
+}
+```
+
+---
+
+## Real Before / After Examples
+
+See [examples/before-after/](examples/before-after/) for full transcripts of how `no-theater` turns fake fixes into real root-cause fixes:
+
+* [01 — Test Cheating & Assertion Weakening](examples/before-after/01-test-cheating.md)
+* [02 — Type Muzzling & Silent Error Swallowing](examples/before-after/02-type-and-error-theater.md)
+
+---
+
+## Built With Zero Theater
+
+* **0 runtime dependencies** — pure Node.js (`>= 18`) built-ins only; nothing to audit, ~30ms startup, works offline on macOS/Linux/Windows.
+* **0 mocks in our own test suite** — every rule, PreToolUse hook, and git CLI flow runs against real processes and real temp repos (`npm test`).
+* **100/100 self-audited** — CI runs `node ./bin/no-theater.mjs audit . --strict` on every push.
+
+## License
+
+[MIT](LICENSE)
