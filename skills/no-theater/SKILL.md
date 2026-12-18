@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with Claude Code (PreToolUse hooks + skill), Cursor, Codex, Gemini CLI, Antigravity, and any agentskills.io-compatible agent. Optional CLI requires Node.js >= 18.
 metadata:
   author: asad-u
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # no-theater

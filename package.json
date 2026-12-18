@@ -1,6 +1,6 @@
 {
   "name": "no-theater",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Stop AI coding agents from cheating their way to green. Diff-aware PreToolUse hooks, CLI, and Agent Skill that block test sabotage, type/lint muzzling, silent error swallowing, and gate tampering.",
   "type": "module",
   "main": "./src/index.mjs",
