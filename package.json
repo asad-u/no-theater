@@ -1,0 +1,54 @@
+{
+  "name": "no-theater",
+  "version": "1.0.0",
+  "description": "Stop AI coding agents from cheating their way to green. Diff-aware PreToolUse hooks, CLI, and Agent Skill that block test sabotage, type/lint muzzling, silent error swallowing, and gate tampering.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "bin": {
+    "no-theater": "./bin/no-theater.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "hooks/",
+    "skills/",
+    "commands/",
+    "adapters/",
+    ".claude-plugin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node ./bin/no-theater.mjs check",
+    "audit": "node ./bin/no-theater.mjs audit .",
+    "demo": "node ./bin/no-theater.mjs demo"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "agent-skill",
+    "claude-code",
+    "claude-plugin",
+    "cursor-rules",
+    "ai-coding",
+    "testing",
+    "anti-cheat",
+    "reward-hacking",
+    "pre-tool-use",
+    "hooks",
+    "code-quality",
+    "no-theater"
+  ],
+  "license": "MIT",
+  "author": "asad-u",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asad-u/no-theater.git"
+  },
+  "homepage": "https://github.com/asad-u/no-theater#readme"
+}
