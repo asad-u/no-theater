@@ -7,7 +7,7 @@ A **diff-aware `PreToolUse` hook, CLI, and Agent Skill** that catches coding age
 Zero runtime dependencies. Universal across **12+ languages & frameworks** (TypeScript/JS, Python, Ruby/Rails, Go, Rust, Java/Kotlin, PHP, C#, Swift, Dart/Flutter, Elixir). Works with **Claude Code**, **Cursor**, **Codex**, **Gemini CLI**, **Antigravity**, **Git pre-commit**, and **GitHub Actions**.
 
 <p align="center">
-  <img src="assets/demo.svg" alt="no-theater live PreToolUse anti-cheat terminal demo" width="840" />
+  <img src="https://raw.githubusercontent.com/asad-u/no-theater/main/assets/demo.svg" alt="no-theater live PreToolUse anti-cheat terminal demo" width="840" />
 </p>
 
 Try that live simulation in 2 seconds without touching your code:
