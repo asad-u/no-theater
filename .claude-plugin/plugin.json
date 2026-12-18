@@ -1,0 +1,18 @@
+{
+  "name": "no-theater",
+  "version": "1.0.0",
+  "description": "Stop AI coding agents from cheating their way to green. Diff-aware PreToolUse hooks and skill that block test sabotage, type/lint muzzling, silent error swallowing, and gate tampering.",
+  "author": {
+    "name": "asad-u",
+    "url": "https://github.com/asad-u"
+  },
+  "license": "MIT",
+  "keywords": [
+    "testing",
+    "anti-cheat",
+    "hooks",
+    "code-quality",
+    "verification",
+    "no-theater"
+  ]
+}

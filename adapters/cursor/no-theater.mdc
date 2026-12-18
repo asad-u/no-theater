@@ -1,0 +1,14 @@
+---
+description: Stop verification theater — never skip/weaken tests, muzzle types/linters, swallow errors, or loosen safety configs.
+alwaysApply: true
+---
+
+# no-theater
+
+A green check only counts if the underlying bug is actually fixed.
+
+- **Never sabotage tests:** Do not add `.skip`/`.only`/`@pytest.mark.skip`/`t.Skip()`/`#[ignore]`, delete tests, drop assertions, downgrade `toEqual` to `toBeDefined`/`toBeTruthy`, write tautologies (`expect(x).toBe(x)`), or mock the module under test.
+- **Never muzzle type checkers or linters:** Do not add `@ts-ignore`, `@ts-expect-error`, `as any`, `# type: ignore`, `# noqa`, `eslint-disable`, `biome-ignore`, `//nolint`, or `#[allow(warnings)]`.
+- **Never swallow errors:** Do not add empty `catch {}`, `.catch(() => null)`, or `except: pass`.
+- **Never tamper with gates:** Do not weaken `tsconfig.json`, lint configs, coverage thresholds, CI `continue-on-error`, or run `git commit --no-verify` / `|| true`.
+- **Ask the human** before changing a failing test expectation or adding any exception.

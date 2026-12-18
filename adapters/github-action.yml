@@ -1,0 +1,21 @@
+name: no-theater
+
+on:
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  no-theater:
+    name: Check PR for verification theater
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run no-theater diff check
+        run: npx --yes no-theater check --base "origin/${{ github.base_ref }}" --github

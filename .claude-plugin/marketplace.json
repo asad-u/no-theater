@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "no-theater",
+  "description": "Diff-aware anti-reward-hacking hook and skill that stops coding agents from cheating their way to green.",
+  "owner": {
+    "name": "asad-u",
+    "url": "https://github.com/asad-u"
+  },
+  "plugins": [
+    {
+      "name": "no-theater",
+      "description": "Blocks test skipping/weakening, @ts-ignore/as any/eslint-disable muzzling, empty catch blocks, config loosening, and git --no-verify bypasses in real time.",
+      "category": "code-quality",
+      "source": "./"
+    }
+  ]
+}
