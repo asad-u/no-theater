@@ -743,6 +743,12 @@ export function analyzeBashCommand(command = "", { config = loadConfig() } = {})
  */
 export function auditDirectory(rootDir = process.cwd(), { config = loadConfig(rootDir) } = {}) {
   const absRoot = path.resolve(rootDir);
+  if (!fs.existsSync(absRoot)) {
+    throw new Error(`Directory not found: ${absRoot}`);
+  }
+  if (!fs.statSync(absRoot).isDirectory()) {
+    throw new Error(`Not a directory: ${absRoot}`);
+  }
   const findings = [];
   let filesScanned = 0;
 

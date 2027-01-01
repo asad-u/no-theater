@@ -182,6 +182,14 @@ describe("CLI end-to-end on real git repo", () => {
     }
   });
 
+  it("fails cleanly when auditing a nonexistent directory instead of reporting 100/100", () => {
+    const missing = path.join(os.tmpdir(), `no-theater-missing-${Date.now()}`);
+    const res = runCli(["audit", missing], process.cwd());
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /Directory not found/i);
+    assert.doesNotMatch(res.stdout, /100\/100/);
+  });
+
   it("passes the 36-scenario adversarial & refactor benchmark with 100% catch rate and 0% false positives", () => {
     const res = runCli(["bench", "--json"], process.cwd());
     assert.equal(res.status, 0);
