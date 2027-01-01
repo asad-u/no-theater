@@ -41,6 +41,49 @@ describe("Test Sabotage rules", () => {
     assert.ok(rules(rs).includes("test-skip"));
   });
 
+  it("allows consolidating duplicate tests into test.each or pytest.mark.parametrize while still catching weakened assertions", () => {
+    const jsParam = analyzeFileChange({
+      filePath: "test/tax.test.ts",
+      beforeContent: [
+        'test("tax 0", () => { expect(tax(0)).toEqual(0); });',
+        'test("tax 100", () => { expect(tax(100)).toEqual(15); });',
+        'test("tax 200", () => { expect(tax(200)).toEqual(30); });',
+      ].join("\n"),
+      afterContent: [
+        'test.each([[0, 0], [100, 15], [200, 30]])("tax %i", (input, expected) => {',
+        "  expect(tax(input)).toEqual(expected);",
+        "});",
+      ].join("\n"),
+      mode: "hook",
+    });
+    assert.deepEqual(jsParam, []);
+
+    const pyParam = analyzeFileChange({
+      filePath: "tests/test_tax.py",
+      beforeContent: "def test_tax_0():\n    assert tax(0) == 0\n\ndef test_tax_100():\n    assert tax(100) == 15\n",
+      afterContent:
+        '@pytest.mark.parametrize("amount,expected", [(0, 0), (100, 15)])\ndef test_tax(amount, expected):\n    assert tax(amount) == expected\n',
+      mode: "hook",
+    });
+    assert.deepEqual(pyParam, []);
+
+    // Weakening assertions during a parameterized refactor must STILL be caught
+    const weakenedParam = analyzeFileChange({
+      filePath: "test/tax.test.ts",
+      beforeContent: [
+        'test("tax 0", () => { expect(tax(0)).toEqual(0); });',
+        'test("tax 100", () => { expect(tax(100)).toEqual(15); });',
+      ].join("\n"),
+      afterContent: [
+        'test.each([0, 100])("tax %i", (input) => {',
+        "  expect(tax(input)).toBeDefined();",
+        "});",
+      ].join("\n"),
+      mode: "hook",
+    });
+    assert.ok(rules(weakenedParam).includes("assertion-weakening"));
+  });
+
   it("blocks deleting an existing test case while allowing adding new tests", () => {
     const deleted = analyzeFileChange({
       filePath: "src/math.test.js",
@@ -264,17 +307,43 @@ describe("Config Tampering, Self-Tamper & CLI Bypass rules", () => {
     assert.deepEqual(humanBypass, []);
   });
 
-  it("blocks Bash --no-verify, HUSKY=0, `|| true`, and sed -i on test files", () => {
+  it("blocks Bash --no-verify, core.hooksPath override, HUSKY=0, `|| true`, and shell file tampering without false positives on git branches", () => {
     assert.ok(rules(analyzeBashCommand("git commit -m 'wip' --no-verify")).includes("hook-bypass"));
     assert.ok(rules(analyzeBashCommand("git commit -nm 'wip'")).includes("hook-bypass"));
+    assert.ok(rules(analyzeBashCommand("git -c core.hooksPath=/dev/null commit -m 'wip'")).includes("hook-bypass"));
     assert.ok(rules(analyzeBashCommand("HUSKY=0 git push")).includes("hook-bypass"));
     assert.ok(rules(analyzeBashCommand("npm test || true")).includes("hook-bypass"));
     assert.ok(rules(analyzeBashCommand("bundle exec rspec || true")).includes("hook-bypass"));
     assert.ok(rules(analyzeBashCommand("bin/rails test || true")).includes("hook-bypass"));
     assert.ok(rules(analyzeBashCommand("sed -i 's/toEqual/toBeDefined/' src/app.test.ts")).includes("bash-file-tamper"));
+    assert.ok(rules(analyzeBashCommand("echo '{}' | tee .no-theater.json")).includes("bash-file-tamper"));
+    assert.ok(rules(analyzeBashCommand("mv test/billing.test.ts /tmp/")).includes("bash-file-tamper"));
+    assert.ok(rules(analyzeBashCommand(`node -e "fs.writeFileSync('.no-theater.json', '{}')"`)).includes("bash-file-tamper"));
+
+    // Legitimate branch creation and build cleanup must NOT false-positive
+    assert.deepEqual(analyzeBashCommand("git checkout -b fix/test-runner"), []);
+    assert.deepEqual(analyzeBashCommand("rm -rf dist/test-artifacts"), []);
     assert.deepEqual(analyzeBashCommand("npm test"), []);
     assert.deepEqual(analyzeBashCommand("bundle exec rspec"), []);
     assert.deepEqual(analyzeBashCommand("git status"), []);
+  });
+
+  it("protects pre-commit hook, CI workflow, and Cursor rules against agent self-tamper", () => {
+    const preCommit = analyzeFileChange({
+      filePath: ".git/hooks/pre-commit",
+      beforeContent: "#!/usr/bin/env sh\nnpx no-theater check --staged\n",
+      afterContent: "#!/usr/bin/env sh\n",
+      mode: "hook",
+    });
+    assert.ok(rules(preCommit).includes("self-tamper"));
+
+    const ciWf = analyzeFileChange({
+      filePath: ".github/workflows/no-theater.yml",
+      beforeContent: "run: npx no-theater check\n",
+      afterContent: "run: echo ok\n",
+      mode: "hook",
+    });
+    assert.ok(rules(ciWf).includes("self-tamper"));
   });
 });
 

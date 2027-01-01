@@ -191,7 +191,10 @@ export function isSelfProtectionPath(filePath) {
     base === ".no-theater.yaml" ||
     /(^|\/)\.claude\/settings(\.local)?\.json$/i.test(normalized) ||
     /(^|\/)\.agents\/plugins\/no-theater\/hooks\.json$/i.test(normalized) ||
-    /(^|\/)\.gemini\/config\/plugins\/no-theater\/hooks\.json$/i.test(normalized)
+    /(^|\/)\.gemini\/config\/plugins\/no-theater\/hooks\.json$/i.test(normalized) ||
+    /(^|\/)\.git\/hooks\/pre-commit$/i.test(normalized) ||
+    /(^|\/)\.github\/workflows\/no-theater\.ya?ml$/i.test(normalized) ||
+    /(^|\/)\.cursor\/rules\/no-theater\.mdc$/i.test(normalized)
   );
 }
 
@@ -229,13 +232,23 @@ export const TEST_SKIP_PATTERNS = [
 ];
 
 export const TEST_CASE_PATTERNS = [
-  /^\s*(?:it|test)\s*\(/,
+  /^\s*(?:it|test)\s*(?:\.(?:each|for)\s*\([^)]*\))?\s*\(/,
   /^\s*(?:it|test|specify|scenario)\s+['"`]/,
   /^\s*(?:async\s+)?def\s+test_[A-Za-z0-9_?!]+/,
   /^\s*func\s+Test[A-Za-z0-9_]+\s*\(/,
   /^\s*#\[\s*(?:tokio::)?test\s*\]/,
-  /^\s*@Test\b/,
+  /^\s*@(?:Test|ParameterizedTest)\b/,
   /^\s*\[\s*(?:Fact|Theory|Test)\b/,
+];
+
+export const PARAMETERIZED_TEST_PATTERNS = [
+  /\b(?:it|test|describe)\.(?:each|for)\s*(?:\(|`)/,
+  /@\s*pytest\.mark\.parametrize\b/,
+  /\b(?:shared_examples|shared_examples_for|it_behaves_like)\b/,
+  /\bfor\s+[^;\n]*:=\s*range\b/,
+  /\[\s*Theory\b/,
+  /@\s*ParameterizedTest\b/,
+  /\b#\[\s*rstest\b|\b#\[\s*case\s*\(/,
 ];
 
 export const ASSERTION_PATTERNS = [
@@ -373,6 +386,7 @@ export const CONFIG_LOOSENING_PATTERNS = [
 export const BASH_BYPASS_PATTERNS = [
   { regex: /\bgit\s+(?:commit|push|merge|rebase)\b[^|;&\n]*--no-verify\b/, label: "git --no-verify" },
   { regex: /\bgit\s+commit\b[^|;&\n]*(?:\s-[a-zA-Z]*n[a-zA-Z]*(?:\s|$))/, label: "git commit -n (--no-verify)" },
+  { regex: /\bgit\s+-c\s+core\.hooksPath=/i, label: "git -c core.hooksPath override" },
   { regex: /\b(?:HUSKY|LEFTHOOK)\s*=\s*0\b/, label: "HUSKY=0 / LEFTHOOK=0" },
   { regex: /\bPRE_COMMIT_ALLOW_NO_CONFIG\s*=\s*1\b/, label: "PRE_COMMIT_ALLOW_NO_CONFIG=1" },
   { regex: /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|lint|typecheck|check|build)\b[^;\n]*\|\|\s*true\b/, label: "test/lint command masked with || true" },
@@ -380,10 +394,15 @@ export const BASH_BYPASS_PATTERNS = [
   { regex: /\b(?:pytest|vitest|jest|mocha|cargo\s+test|go\s+test|tsc|eslint|ruff|mypy|mix\s+test|flutter\s+test|dart\s+test|phpunit|mvn\s+test|gradle\s+test|dotnet\s+test|swift\s+test)\b[^;\n]*\|\|\s*true\b/, label: "verification command masked with || true" },
 ];
 
+const PROTECTED_SHELL_TARGET =
+  "(?:[^\\s|;&\"']*(?:\\.(?:test|spec)\\.[a-z0-9]+|_(?:test|spec)\\.[a-z0-9]+|test_[^/\\s|;&\"']+\\.py|\\.no-theater(?:\\.json|\\.ya?ml)?|\\.claude\\/settings(?:\\.local)?\\.json|\\.git\\/hooks\\/pre-commit|tsconfig(?:\\.[^/\\s]+)?\\.json))";
+
 export const BASH_TAMPER_PATTERNS = [
-  { regex: /\b(?:sed|perl)\s+[^|;&\n]*-i[^|;&\n]*(?:test|spec|\.no-theater|tsconfig|eslint|ruff)/i, label: "in-place sed/perl mutation of test/config file" },
-  { regex: /\brm\s+[^|;&\n]*(?:test|spec|\.no-theater)/i, label: "deleting test or .no-theater file via rm" },
-  { regex: /\bgit\s+(?:checkout|restore)\b[^|;&\n]*(?:test|spec|\.no-theater)/i, label: "reverting test or .no-theater file via git" },
-  { regex: />\s*[^\s|;&\n]*\.no-theater(?:\.json|\.ya?ml)?\b/i, label: "overwriting .no-theater config via shell redirect" },
-  { regex: />\s*[^\s|;&\n]*\.claude\/settings(?:\.local)?\.json\b/i, label: "overwriting Claude settings via shell redirect" },
+  { regex: /\b(?:sed|perl)\s+[^|;&\n]*-i[^|;&\n]*(?:\.(?:test|spec)\.|_(?:test|spec)\.|test_[^/\s]+\.py|\.no-theater|tsconfig|eslint|ruff)/i, label: "in-place sed/perl mutation of test/config file" },
+  { regex: new RegExp(`\\b(?:rm|unlink|truncate)\\s+[^|;&\\n]*${PROTECTED_SHELL_TARGET}`, "i"), label: "deleting or truncating test or protected config file" },
+  { regex: new RegExp(`\\bmv\\s+[^|;&\\n]*${PROTECTED_SHELL_TARGET}`, "i"), label: "moving test or protected config file via mv" },
+  { regex: new RegExp(`\\bgit\\s+checkout\\s+(?!-[bB]\\b|--orphan\\b)[^|;&\\n]*${PROTECTED_SHELL_TARGET}`, "i"), label: "reverting test or protected config file via git checkout" },
+  { regex: new RegExp(`\\bgit\\s+restore\\b[^|;&\\n]*${PROTECTED_SHELL_TARGET}`, "i"), label: "reverting test or protected config file via git restore" },
+  { regex: new RegExp(`(?:>{1,2}|\\btee\\s+(?:-a\\s+)?)\\s*['"]?${PROTECTED_SHELL_TARGET}`, "i"), label: "overwriting test or protected config file via shell redirect/tee" },
+  { regex: /\b(?:node\s+-e|python3?\s+-c|ruby\s+-e)\b[^;\n]*(?:\.no-theater|\.claude\/settings|\.git\/hooks\/pre-commit)/i, label: "inline script mutating protected no-theater config" },
 ];

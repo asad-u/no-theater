@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with Claude Code (PreToolUse hooks + skill), Cursor, Codex, Gemini CLI, Antigravity, and any agentskills.io-compatible agent. Optional CLI requires Node.js >= 18.
 metadata:
   author: asad-u
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # no-theater
@@ -46,14 +46,23 @@ If you believe an existing test asserts outdated behavior, or a lint/type rule i
 2. **State the exact failure** (file, line, error) and why the check itself may be wrong.
 3. **Ask the user** for explicit approval before changing expectations or adding a justified human exception.
 
+## Verification Receipt
+
+At the end of any bugfix, refactor, or test change, include a crisp 1-line verification receipt:
+
+```text
+no-theater: 0 checks skipped · 0 suppressions added · tests verified (<command>)
+```
+
 ## Auditing a Diff or Repo
 
 Run the bundled check script to inspect working-tree changes or audit an entire repo:
 
 ```bash
-node scripts/check.mjs check           # Inspect current git diff
-node scripts/check.mjs check --staged  # Inspect staged changes
-node scripts/check.mjs audit .         # Score existing codebase (0-100)
+node scripts/check.mjs check                 # Inspect current git diff
+node scripts/check.mjs check --staged        # Inspect staged changes
+node scripts/check.mjs audit . --badge       # Score existing codebase (0-100) + README badge
+node scripts/check.mjs bench                 # Run 36-scenario adversarial & refactor benchmark
 ```
 
 For the complete rule matrix and language coverage, read `references/rules.md`.

@@ -1,6 +1,6 @@
 {
   "name": "no-theater",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Stop AI coding agents from cheating their way to green. Diff-aware PreToolUse hooks, CLI, and Agent Skill that block test sabotage, type/lint muzzling, silent error swallowing, and gate tampering.",
   "type": "module",
   "main": "./src/index.mjs",
@@ -25,7 +25,8 @@
     "test": "node --test test/*.test.mjs",
     "check": "node ./bin/no-theater.mjs check",
     "audit": "node ./bin/no-theater.mjs audit .",
-    "demo": "node ./bin/no-theater.mjs demo"
+    "demo": "node ./bin/no-theater.mjs demo",
+    "bench": "node ./bin/no-theater.mjs bench"
   },
   "engines": {
     "node": ">=18.0.0"

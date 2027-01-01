@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_CONFIG } from "./config.mjs";
+import { DEFAULT_CONFIG, PRESETS, resolvePresetRules } from "./config.mjs";
 import { c } from "./format.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -10,7 +10,8 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 /**
  * Install no-theater integrations into a target project directory.
  */
-export function runInit({ cwd = process.cwd(), targets = [] } = {}) {
+export function runInit({ cwd = process.cwd(), targets = [], preset = "balanced" } = {}) {
+  const activePreset = PRESETS[preset] ? preset : "balanced";
   const selected = new Set(targets.length > 0 ? targets : ["claude", "config"]);
   if (selected.has("all")) {
     selected.add("claude");
@@ -24,7 +25,7 @@ export function runInit({ cwd = process.cwd(), targets = [] } = {}) {
   const results = [];
 
   if (selected.has("config")) {
-    results.push(installConfig(cwd));
+    results.push(installConfig(cwd, activePreset));
   }
   if (selected.has("claude")) {
     results.push(installClaudeHook(cwd));
@@ -45,14 +46,15 @@ export function runInit({ cwd = process.cwd(), targets = [] } = {}) {
   return results;
 }
 
-function installConfig(cwd) {
+function installConfig(cwd, preset = "balanced") {
   const target = path.join(cwd, ".no-theater.json");
   if (fs.existsSync(target)) {
     return { target: ".no-theater.json", status: "skipped", note: "already exists" };
   }
   const content = JSON.stringify(
     {
-      rules: DEFAULT_CONFIG.rules,
+      preset,
+      rules: resolvePresetRules(preset),
       ignorePaths: ["fixtures/"],
       allowInlineEscapeHatch: true,
     },
@@ -60,7 +62,7 @@ function installConfig(cwd) {
     2
   );
   fs.writeFileSync(target, content + "\n", "utf8");
-  return { target: ".no-theater.json", status: "created", note: "default ruleset" };
+  return { target: ".no-theater.json", status: "created", note: `${preset} preset` };
 }
 
 function installClaudeHook(cwd) {

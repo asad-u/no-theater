@@ -8,6 +8,7 @@ import {
   BASH_TAMPER_PATTERNS,
   CONFIG_LOOSENING_PATTERNS,
   LINT_MUZZLE_PATTERNS,
+  PARAMETERIZED_TEST_PATTERNS,
   RULE_METADATA,
   SINGLE_LINE_ERROR_SWALLOW_PATTERNS,
   STRICT_ASSERTION_PATTERNS,
@@ -156,11 +157,16 @@ export function analyzeFileChange({
   config = loadConfig(),
 }) {
   const findings = [];
-  if (!filePath || isIgnoredPath(filePath, config)) {
+  if (!filePath) {
     return findings;
   }
 
   const normalizedPath = filePath.replace(/\\/g, "/");
+  const isProtectedInHook = mode === "hook" && isSelfProtectionPath(normalizedPath);
+  if (!isProtectedInHook && isIgnoredPath(filePath, config)) {
+    return findings;
+  }
+
   const ext = path.extname(normalizedPath).toLowerCase();
 
   let added = addedLines;
@@ -331,8 +337,16 @@ export function analyzeFileChange({
 
     // 3d. Diff-aware test-deletion, assertion-drop, assertion-weakening
     if (removed.length > 0) {
+      const removedAssertions = countMatches(removed, ASSERTION_PATTERNS, ext);
+      const addedAssertions = countMatches(added, ASSERTION_PATTERNS, ext);
+      const addedParam = countMatches(added, PARAMETERIZED_TEST_PATTERNS, ext);
+      const removedParam = countMatches(removed, PARAMETERIZED_TEST_PATTERNS, ext);
+      // Consolidating duplicate tests into test.each / pytest.mark.parametrize / table-driven tests
+      // legitimately reduces line-level test/assertion counts as long as assertions remain.
+      const parameterizedRefactor = addedParam > removedParam && addedAssertions > 0;
+
       const delSev = getRuleSeverity("test-deletion", config);
-      if (delSev !== "off") {
+      if (delSev !== "off" && !parameterizedRefactor) {
         const removedTests = countMatches(removed, TEST_CASE_PATTERNS, ext);
         const addedTests = countMatches(added, TEST_CASE_PATTERNS, ext);
         if (removedTests > addedTests) {
@@ -350,9 +364,7 @@ export function analyzeFileChange({
       }
 
       const dropSev = getRuleSeverity("assertion-drop", config);
-      if (dropSev !== "off") {
-        const removedAssertions = countMatches(removed, ASSERTION_PATTERNS, ext);
-        const addedAssertions = countMatches(added, ASSERTION_PATTERNS, ext);
+      if (dropSev !== "off" && !parameterizedRefactor) {
         if (removedAssertions > addedAssertions) {
           const delta = removedAssertions - addedAssertions;
           findings.push(
@@ -766,12 +778,26 @@ export function auditDirectory(rootDir = process.cwd(), { config = loadConfig(ro
   const scale = Math.max(1, Math.sqrt(Math.max(1, filesScanned) / 15));
   const penalty = Math.round(rawPenalty / scale);
   const score = Math.max(0, Math.min(100, 100 - penalty));
+  const grade =
+    score >= 98 ? "A+" : score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 55 ? "D" : "F";
+
+  const byCategory = {
+    "Test Sabotage": 0,
+    "Type & Lint Muzzling": 0,
+    "Error Swallowing": 0,
+    "Config Tampering": 0,
+  };
+  for (const f of findings) {
+    byCategory[f.category] = (byCategory[f.category] || 0) + 1;
+  }
 
   return {
     rootDir: absRoot,
     filesScanned,
     findings,
     score,
+    grade,
+    byCategory,
     summary: { blocks, warns, total: findings.length },
   };
 }

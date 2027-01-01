@@ -4,9 +4,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { analyzeUnifiedDiff, auditDirectory } from "../src/analyzer.mjs";
-import { loadConfig } from "../src/config.mjs";
+import { formatBenchmarkText, runBenchmark } from "../src/bench.mjs";
+import { loadConfig, PRESETS } from "../src/config.mjs";
 import { runDemo } from "../src/demo.mjs";
-import { c, formatFindingsGitHub, formatFindingsText } from "../src/format.mjs";
+import {
+  c,
+  formatAuditScorecard,
+  formatBadgeMarkdown,
+  formatFindingsGitHub,
+  formatFindingsText,
+} from "../src/format.mjs";
 import { runHookFromStdin } from "../src/hook.mjs";
 import { formatInitResults, runInit } from "../src/init.mjs";
 import { RULE_METADATA } from "../src/rules.mjs";
@@ -27,17 +34,21 @@ ${c.bold}Commands:${c.reset}
   ${c.bold}check${c.reset}             Check git diff for verification theater
     --staged          Check staged changes (ideal for pre-commit hooks)
     --base <ref>      Check diff against a base branch/commit (ideal for CI/PRs)
+    --preset <name>   Override preset: lite | balanced | strict
     --json            Output JSON report
     --github          Output GitHub Actions annotations
     --strict          Fail on warnings as well as blocks
 
   ${c.bold}audit${c.reset} [dir]       Scan an existing codebase & compute a Theater-Free Score (0-100)
+    --badge           Print a copy-paste shields.io README badge
+    --preset <name>   Override preset: lite | balanced | strict
     --json            Output JSON report
     --strict          Exit non-zero on any finding (including warnings)
 
   ${c.bold}hook${c.reset}              Run as a Claude Code / Antigravity PreToolUse hook (reads JSON on stdin)
 
   ${c.bold}init${c.reset} [flags]      Install no-theater into the current project
+    --preset <name>   Config preset: lite | balanced (default) | strict
     --claude          Add PreToolUse hook to .claude/settings.json
     --agy             Install Antigravity plugin (.agents/plugins/no-theater/)
     --cursor          Add .cursor/rules/no-theater.mdc
@@ -49,7 +60,12 @@ ${c.bold}Commands:${c.reset}
   ${c.bold}demo${c.reset}              Run a live 6-act simulation of an AI agent getting caught cheating
     --fast            Skip animation pauses
 
+  ${c.bold}bench${c.reset}             Run the 36-scenario adversarial & refactor false-positive benchmark
+    --preset <name>   Evaluate with preset: lite | balanced | strict
+    --json            Output JSON benchmark report
+
   ${c.bold}rules${c.reset}             List all built-in rules and their active severities
+    --preset <name>   Preview a preset: lite | balanced | strict
 
   ${c.bold}--version, -v${c.reset}     Show version
   ${c.bold}--help, -h${c.reset}        Show this help
@@ -84,6 +100,43 @@ function getGitDiff({ staged = false, base = null, cwd = process.cwd() }) {
   }
 }
 
+function getFlagValue(args, flag) {
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === flag && i + 1 < args.length) {
+      return args[i + 1];
+    }
+    if (args[i].startsWith(`${flag}=`)) {
+      return args[i].slice(flag.length + 1);
+    }
+  }
+  return null;
+}
+
+function getPositionalArg(args, valueFlags = []) {
+  const skip = new Set();
+  for (let i = 1; i < args.length; i++) {
+    if (valueFlags.includes(args[i])) {
+      skip.add(i);
+      skip.add(i + 1);
+    }
+  }
+  for (let i = 1; i < args.length; i++) {
+    if (skip.has(i)) continue;
+    if (!args[i].startsWith("-")) return args[i];
+  }
+  return null;
+}
+
+function parsePresetFlag(args) {
+  const val = getFlagValue(args, "--preset");
+  if (!val) return null;
+  const key = val.toLowerCase();
+  if (!PRESETS[key]) {
+    throw new Error(`Invalid preset '${val}'. Choose one of: ${Object.keys(PRESETS).join(", ")}`);
+  }
+  return key;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const cmd = args[0];
@@ -108,9 +161,22 @@ async function main() {
     process.exit(0);
   }
 
+  if (cmd === "bench") {
+    const preset = parsePresetFlag(args) || "balanced";
+    const jsonOut = args.includes("--json");
+    const report = runBenchmark({ preset });
+    if (jsonOut) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(formatBenchmarkText(report));
+    }
+    process.exit(report.falsePositives === 0 && (preset === "lite" || report.cheatsCaught === report.cheatsTotal) ? 0 : 1);
+  }
+
   if (cmd === "rules") {
-    const config = loadConfig(process.cwd());
-    console.log(`\n${c.bold}${c.cyan}no-theater rules${c.reset}\n`);
+    const presetOverride = parsePresetFlag(args);
+    const config = loadConfig(process.cwd(), { presetOverride });
+    console.log(`\n${c.bold}${c.cyan}no-theater rules${c.reset} ${c.dim}(preset: ${config.preset})${c.reset}\n`);
     for (const [id, meta] of Object.entries(RULE_METADATA)) {
       const sev = config.rules[id] || "block";
       const sevColor = sev === "block" ? c.red : sev === "warn" ? c.yellow : c.dim;
@@ -123,6 +189,7 @@ async function main() {
   }
 
   if (cmd === "init") {
+    const preset = parsePresetFlag(args) || "balanced";
     const targets = [];
     if (args.includes("--all")) targets.push("all");
     if (args.includes("--claude")) targets.push("claude");
@@ -131,7 +198,7 @@ async function main() {
     if (args.includes("--git")) targets.push("git");
     if (args.includes("--ci")) targets.push("ci");
     if (args.includes("--config")) targets.push("config");
-    const results = runInit({ cwd: process.cwd(), targets });
+    const results = runInit({ cwd: process.cwd(), targets, preset });
     console.log(formatInitResults(results));
     process.exit(0);
   }
@@ -141,11 +208,11 @@ async function main() {
     const jsonOut = args.includes("--json");
     const githubOut = args.includes("--github");
     const strict = args.includes("--strict");
-    const baseIdx = args.indexOf("--base");
-    const base = baseIdx !== -1 ? args[baseIdx + 1] : null;
+    const base = getFlagValue(args, "--base");
+    const presetOverride = parsePresetFlag(args);
 
     const cwd = process.cwd();
-    const config = loadConfig(cwd);
+    const config = loadConfig(cwd, { presetOverride });
     const diffText = getGitDiff({ staged, base, cwd });
     const { filesChecked, findings } = analyzeUnifiedDiff(diffText, {
       mode: "cli",
@@ -154,7 +221,7 @@ async function main() {
     });
 
     if (jsonOut) {
-      console.log(JSON.stringify({ filesChecked, findings }, null, 2));
+      console.log(JSON.stringify({ preset: config.preset, filesChecked, findings }, null, 2));
     } else if (githubOut) {
       const out = formatFindingsGitHub(findings);
       if (out) console.log(out);
@@ -171,20 +238,27 @@ async function main() {
   if (cmd === "audit") {
     const jsonOut = args.includes("--json");
     const strict = args.includes("--strict");
-    const positional = args.slice(1).find((a) => !a.startsWith("-"));
+    const showBadge = args.includes("--badge");
+    const presetOverride = parsePresetFlag(args);
+    const positional = getPositionalArg(args, ["--preset"]);
     const targetDir = positional ? path.resolve(process.cwd(), positional) : process.cwd();
-    const config = loadConfig(targetDir);
+    const config = loadConfig(targetDir, { presetOverride });
 
     const report = auditDirectory(targetDir, { config });
 
     if (jsonOut) {
-      console.log(JSON.stringify(report, null, 2));
+      console.log(
+        JSON.stringify(
+          showBadge ? { ...report, badge: formatBadgeMarkdown(report.score) } : report,
+          null,
+          2
+        )
+      );
     } else {
       console.log(
-        formatFindingsText(report.findings, {
-          title: `audit (${path.basename(targetDir)})`,
-          filesChecked: report.filesScanned,
-          score: report.score,
+        formatAuditScorecard(report, {
+          name: path.basename(targetDir),
+          showBadge,
         })
       );
     }

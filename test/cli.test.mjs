@@ -131,4 +131,63 @@ describe("CLI end-to-end on real git repo", () => {
     assert.match(res.stdout, /BLOCKED/);
     assert.match(res.stdout, /ALLOWED/);
   });
+
+  it("supports presets (lite, balanced, strict) in init, rules, and check", () => {
+    const repo = initTempGitRepo();
+    try {
+      const initRes = runCli(["init", "--config", "--preset", "lite"], repo);
+      assert.equal(initRes.status, 0);
+      const cfg = JSON.parse(fs.readFileSync(path.join(repo, ".no-theater.json"), "utf8"));
+      assert.equal(cfg.preset, "lite");
+      assert.equal(cfg.rules["type-muzzle"], "warn");
+      assert.equal(cfg.rules["test-skip"], "block");
+
+      // Under lite preset, `as any` warns (exit 0) unless --strict or --preset balanced
+      fs.writeFileSync(
+        path.join(repo, "src", "price.ts"),
+        "export function price(n: unknown): number { return (n as any) * 2; }\n",
+        "utf8"
+      );
+      const liteCheck = runCli(["check"], repo);
+      assert.equal(liteCheck.status, 0);
+
+      const strictOverride = runCli(["check", "--preset", "strict"], repo);
+      assert.equal(strictOverride.status, 1);
+
+      const rulesStrict = runCli(["rules", "--preset", "strict"], repo);
+      assert.equal(rulesStrict.status, 0);
+      assert.match(rulesStrict.stdout, /preset: strict/);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("outputs Theater-Free badge and category scorecard via `audit --badge`", () => {
+    const repo = initTempGitRepo();
+    try {
+      const textAudit = runCli(["audit", ".", "--badge"], repo);
+      assert.equal(textAudit.status, 0);
+      assert.match(textAudit.stdout, /Theater-Free Score/);
+      assert.match(textAudit.stdout, /100\/100/);
+      assert.match(textAudit.stdout, /img\.shields\.io\/badge\/Theater--Free-100%2F100-brightgreen/);
+
+      const jsonAudit = runCli(["audit", ".", "--badge", "--json"], repo);
+      assert.equal(jsonAudit.status, 0);
+      const parsed = JSON.parse(jsonAudit.stdout);
+      assert.equal(parsed.grade, "A+");
+      assert.equal(parsed.byCategory["Test Sabotage"], 0);
+      assert.match(parsed.badge, /Theater--Free-100%2F100-brightgreen/);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("passes the 36-scenario adversarial & refactor benchmark with 100% catch rate and 0% false positives", () => {
+    const res = runCli(["bench", "--json"], process.cwd());
+    assert.equal(res.status, 0);
+    const report = JSON.parse(res.stdout);
+    assert.equal(report.cheatsCaught, report.cheatsTotal);
+    assert.equal(report.falsePositives, 0);
+    assert.ok(report.totalScenarios >= 36);
+  });
 });
